@@ -184,6 +184,116 @@
       );
       renderSurahList(filtered);
     });
+
+    initIndexTabs();
+    initAyahTextSearch();
+  }
+
+  /* -------- تبديل تبويبي (فهرس السور / بحث في الآيات) داخل نافذة الفهرس -------- */
+  function initIndexTabs() {
+    $$('.index-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        $$('.index-tab').forEach((t) => t.classList.remove('active'));
+        tab.classList.add('active');
+        const target = tab.dataset.indexTab;
+        $$('.index-tab-panel').forEach((p) => p.classList.toggle('active', p.id === `index-tab-${target}`));
+        if (target === 'ayah') setTimeout(() => $('#ayah-search').focus(), 220);
+      });
+    });
+  }
+
+  /* -------- بحث حقيقي داخل نص القرآن نفسه (وليس بأسماء السور فقط) -------- */
+  const TASHKEEL_SINGLE = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u0640]/;
+
+  function highlightAyahSnippet(original, query) {
+    const strippedQuery = stripTashkeel(query).trim();
+    if (!strippedQuery) return escapeHTML(original);
+
+    let stripped = '';
+    const mapping = [];
+    for (let i = 0; i < original.length; i++) {
+      if (!TASHKEEL_SINGLE.test(original[i])) {
+        stripped += original[i];
+        mapping.push(i);
+      }
+    }
+
+    const idx = stripped.indexOf(strippedQuery);
+    if (idx === -1) return escapeHTML(original);
+
+    const startOrig = mapping[idx];
+    const endOrig = mapping[idx + strippedQuery.length - 1] + 1;
+    return (
+      escapeHTML(original.slice(0, startOrig)) +
+      '<mark class="ayah-hit">' + escapeHTML(original.slice(startOrig, endOrig)) + '</mark>' +
+      escapeHTML(original.slice(endOrig))
+    );
+  }
+
+  function renderAyahSearchResults(results, query) {
+    const wrap = $('#ayah-search-results');
+    if (!results.length) {
+      wrap.innerHTML = `<p class="ayah-search-hint">لا توجد آيات تحتوي على "${escapeHTML(query)}"، جرّب كلمة أخرى بدون تشكيل.</p>`;
+      return;
+    }
+
+    wrap.innerHTML = results
+      .slice(0, 60)
+      .map((r) => {
+        const cName = cleanSurahName(r.surahNameAr);
+        return `
+        <button class="ayah-hit-item" data-page="${r.page}" data-surah="${r.surahNum}" data-ayah="${r.ayahNum}">
+          <span class="ayah-hit-ref">سورة ${cName} — الآية ${toArabicDigits(r.ayahNum)}</span>
+          <span class="ayah-hit-text">${highlightAyahSnippet(r.text, query)}</span>
+        </button>`;
+      })
+      .join('');
+
+    $$('.ayah-hit-item', wrap).forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const page = Number(btn.dataset.page);
+        const surahNum = btn.dataset.surah;
+        const ayahNum = btn.dataset.ayah;
+        closeOverlay('#index-overlay');
+        switchToTab('quran');
+        await loadPage(page);
+        setTimeout(() => {
+          const target = $(`.ayah[data-surah="${surahNum}"][data-ayah="${ayahNum}"]`);
+          if (target) {
+            target.classList.add('ayah-highlight');
+            setTimeout(() => target.classList.remove('ayah-highlight'), 2500);
+          }
+        }, 300);
+      });
+    });
+  }
+
+  function initAyahTextSearch() {
+    const input = $('#ayah-search');
+    if (!input) return;
+    let searchTimer = null;
+
+    input.addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      clearTimeout(searchTimer);
+      const wrap = $('#ayah-search-results');
+
+      if (q.length < 2) {
+        wrap.innerHTML = `<p class="ayah-search-hint">اكتب كلمة من أي آية في القرآن الكريم للوصول إليها مباشرة، بحث شامل في كل صفحات المصحف.</p>`;
+        return;
+      }
+
+      wrap.innerHTML = `<p class="loading-text">جارٍ البحث في نص القرآن الكريم...</p>`;
+      searchTimer = setTimeout(async () => {
+        try {
+          const results = await QuranAPI.searchQuran(q);
+          // تجاهل النتيجة إن كان المستخدم قد غيّر نص البحث أثناء انتظار الرد
+          if (input.value.trim() === q) renderAyahSearchResults(results, q);
+        } catch (err) {
+          wrap.innerHTML = `<p class="error-text">تعذّر البحث الآن. تحقّق من اتصال الإنترنت وحاول مجددًا.</p>`;
+        }
+      }, 500);
+    });
   }
 
   /* ---------------------------------------------------------------- */
@@ -533,67 +643,171 @@
     });
   }
 
-  function generateAyahImage(surahName, ayahNum, ayahText) {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-
-    canvas.width = 1080;
-    canvas.height = 1080;
-
-    const grad = ctx.createLinearGradient(0, 0, 0, 1080);
-    grad.addColorStop(0, '#0f1715');
-    grad.addColorStop(1, '#050b0a');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 1080, 1080);
-
-    ctx.strokeStyle = '#c5a059';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(40, 40, 1000, 1000);
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(52, 52, 976, 976);
-
-    ctx.fillStyle = '#c5a059';
-    ctx.font = 'bold 42px "Traditional Arabic", serif';
-    ctx.textAlign = 'center';
-    const cleanSurah = cleanSurahName(surahName);
-    ctx.fillText(`سورة ${cleanSurah} — الآية (${toArabicDigits(ayahNum)})`, 540, 140);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '38px "Amiri", "Traditional Arabic", serif';
-
-    const words = ayahText.split(' ');
-    let line = '';
-    let y = 380;
-    const maxWidth = 860;
-    const lineHeight = 75;
-
-    for (let n = 0; n < words.length; n++) {
-      let testLine = line + words[n] + ' ';
-      let metrics = ctx.measureText(testLine);
-      if (metrics.width > maxWidth && n > 0) {
-        ctx.fillText(line, 540, y);
-        line = words[n] + ' ';
-        y += lineHeight;
-      } else {
-        line = testLine;
-      }
-    }
-    ctx.fillText(line, 540, y);
-
-    ctx.strokeStyle = '#2d3748';
+  /* -------- زخارف مساعدة لصورة مشاركة الآية -------- */
+  function drawCornerEmblem(ctx, cx, cy, color) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(150, 920);
-    ctx.lineTo(930, 920);
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI / 4) * i;
+      const x = Math.cos(angle) * 22;
+      const y = Math.sin(angle) * 22;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawOrnamentDivider(ctx, cx, y, halfWidth, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - halfWidth, y);
+    ctx.lineTo(cx - 28, y);
+    ctx.moveTo(cx + 28, y);
+    ctx.lineTo(cx + halfWidth, y);
     ctx.stroke();
 
-    ctx.fillStyle = '#a0aec0';
-    ctx.font = '24px sans-serif';
-    ctx.fillText('صدقة جارية عن المرحوم بإذن الله: أشرف أحمد جاهين', 540, 970);
-    ctx.fillStyle = '#c5a059';
-    ctx.font = '20px sans-serif';
-    ctx.fillText('تطبيق المصحف الأشرف', 540, 1010);
+    ctx.beginPath();
+    ctx.arc(cx, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(cx, y - 12); ctx.lineTo(cx + 8, y); ctx.lineTo(cx, y + 12); ctx.lineTo(cx - 8, y);
+    ctx.closePath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  /* -------- توليد صورة أنيقة للآية بنفس روح تصميم صفحة المصحف، والنص يملأ الصورة -------- */
+  async function generateAyahImage(surahName, ayahNum, ayahText) {
+    // تأكيد تحميل الخطوط المطلوبة قبل الرسم حتى لا تظهر بخط افتراضي بديل
+    try {
+      await Promise.all([
+        document.fonts.load('700 44px "Aref Ruqaa"'),
+        document.fonts.load('44px "Amiri Quran"'),
+        document.fonts.load('400 24px "Tajawal"'),
+        document.fonts.load('700 24px "Tajawal"')
+      ]);
+    } catch (e) { /* نتابع حتى لو تعذّر التأكد من تحميل الخط */ }
+
+    const WIDTH = 1080;
+    const cleanSurah = cleanSurahName(surahName);
+    const maxTextWidth = WIDTH - 230;
+
+    const measureCanvas = document.createElement('canvas');
+    const mctx = measureCanvas.getContext('2d');
+
+    function wrapText(fontSize) {
+      mctx.font = `${fontSize}px "Amiri Quran", "Traditional Arabic", serif`;
+      const words = ayahText.split(' ');
+      const lines = [];
+      let line = '';
+      words.forEach((w) => {
+        const test = line ? line + ' ' + w : w;
+        if (mctx.measureText(test).width > maxTextWidth && line) {
+          lines.push(line);
+          line = w;
+        } else {
+          line = test;
+        }
+      });
+      if (line) lines.push(line);
+      return lines;
+    }
+
+    // حجم خط تلقائي يتناسب مع طول الآية حتى يملأ النص مساحة الصورة بشكل جيد
+    let fontSize = ayahText.length > 260 ? 40 : ayahText.length > 170 ? 48 : ayahText.length > 100 ? 58 : ayahText.length > 50 ? 68 : 80;
+    let lines = wrapText(fontSize);
+    while (lines.length > 10 && fontSize > 30) {
+      fontSize -= 2;
+      lines = wrapText(fontSize);
+    }
+
+    const lineHeight = Math.round(fontSize * 1.85);
+    const HEADER_H = 250;
+    const FOOTER_H = 200;
+    const textBlockHeight = lines.length * lineHeight;
+    const HEIGHT = Math.max(1080, HEADER_H + FOOTER_H + textBlockHeight + 100);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+    const ctx = canvas.getContext('2d');
+    ctx.direction = 'rtl';
+
+    const GOLD = '#C9A227';
+    const GOLD_DEEP = '#8B6914';
+    const INK = '#171310';
+    const INK_SOFT = '#5B4632';
+    const EMERALD = '#06291F';
+
+    // خلفية ورقية دافئة تحاكي صفحة المصحف الحقيقية
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+    bgGrad.addColorStop(0, '#FBF6E7');
+    bgGrad.addColorStop(1, '#F1E4BD');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // إطار ذهبي مزدوج على طراز زخرفة المصاحف
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 7;
+    ctx.strokeRect(34, 34, WIDTH - 68, HEIGHT - 68);
+    ctx.strokeStyle = GOLD_DEEP;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(50, 50, WIDTH - 100, HEIGHT - 100);
+
+    // زخارف نجمية في الأركان الأربعة
+    drawCornerEmblem(ctx, 70, 70, GOLD);
+    drawCornerEmblem(ctx, WIDTH - 70, 70, GOLD);
+    drawCornerEmblem(ctx, 70, HEIGHT - 70, GOLD);
+    drawCornerEmblem(ctx, WIDTH - 70, HEIGHT - 70, GOLD);
+
+    // اسم السورة ورقم الآية أعلى الصورة
+    ctx.textAlign = 'center';
+    ctx.fillStyle = EMERALD;
+    ctx.font = '700 46px "Aref Ruqaa", serif';
+    ctx.fillText(`سورة ${cleanSurah}`, WIDTH / 2, 148);
+
+    ctx.fillStyle = GOLD_DEEP;
+    ctx.font = '700 26px "Tajawal", sans-serif';
+    ctx.fillText(`الآية ${toArabicDigits(ayahNum)}`, WIDTH / 2, 194);
+
+    drawOrnamentDivider(ctx, WIDTH / 2, 224, 260, GOLD);
+
+    // نص الآية بخط القرآن يملأ منتصف الصورة بالكامل
+    ctx.fillStyle = INK;
+    ctx.font = `${fontSize}px "Amiri Quran", "Traditional Arabic", serif`;
+    ctx.textAlign = 'center';
+    const textTop = HEADER_H + (HEIGHT - HEADER_H - FOOTER_H - textBlockHeight) / 2;
+    let y = textTop + lineHeight * 0.72;
+    lines.forEach((line) => {
+      ctx.fillText(line.trim(), WIDTH / 2, y);
+      y += lineHeight;
+    });
+
+    // فاصل زخرفي سفلي وبيانات التطبيق
+    const footTop = HEIGHT - FOOTER_H;
+    drawOrnamentDivider(ctx, WIDTH / 2, footTop + 26, 260, GOLD);
+
+    ctx.fillStyle = INK_SOFT;
+    ctx.font = '24px "Tajawal", sans-serif';
+    ctx.fillText('صدقة جارية عن المرحوم بإذن الله: أشرف أحمد جاهين', WIDTH / 2, footTop + 80);
+
+    ctx.fillStyle = GOLD_DEEP;
+    ctx.font = '700 26px "Aref Ruqaa", serif';
+    ctx.fillText('المصحف الأشرف', WIDTH / 2, footTop + 128);
 
     canvas.toBlob((blob) => {
+      if (!blob) return showToast('تعذّر إنشاء الصورة، حاول مجددًا');
       const file = new File([blob], `ayah-${ayahNum}.png`, { type: 'image/png' });
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         navigator.share({
@@ -635,7 +849,7 @@
 
     if (panel === 'share-img') {
       showToast('جارٍ تجهيز صورة الآية...');
-      generateAyahImage(state.activeAyah.surahNameAr, state.activeAyah.ayah, state.activeAyah.text);
+      await generateAyahImage(state.activeAyah.surahNameAr, state.activeAyah.ayah, state.activeAyah.text);
       return;
     }
 
@@ -973,29 +1187,84 @@
     timerInterval = setInterval(update, 1000);
   }
 
-  function initNotifications() {
-    const btn = $('#btn-enable-notify');
-    if (!btn) return;
+  /* ---------------------------------------------------------------- */
+  /* جدولة حقيقية للتذكيرات (أذكار الصباح/المساء + سورة الكهف الجمعة)  */
+  /* تُفحص التذكيرات دوريًا أثناء تشغيل التطبيق (فتحه أو بقاؤه في      */
+  /* الخلفية على نفس الجهاز)، وتُخزَّن أوقاتها وحالة تفعيلها محليًا      */
+  /* حتى تبقى كما هي بين الجلسات. الإشعارات الحقيقية بعد إغلاق التطبيق  */
+  /* بالكامل تحتاج خادم دفع (Push Server) خارجي غير متوفر هنا.          */
+  /* ---------------------------------------------------------------- */
+  const REMINDERS_KEY = 'almus-hraf:reminders';
+  const DEFAULT_REMINDERS = {
+    sabah: { enabled: false, time: '06:00', lastSent: '' },
+    masaa: { enabled: false, time: '18:00', lastSent: '' },
+    kahf: { enabled: false, time: '08:00', lastSent: '' }
+  };
 
-    if (Notification.permission === 'granted') {
-      btn.textContent = 'الإشعارات مفعلة ✅';
-      btn.disabled = true;
+  function getReminderSettings() {
+    try {
+      const raw = localStorage.getItem(REMINDERS_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(DEFAULT_REMINDERS));
+      const parsed = JSON.parse(raw);
+      return Object.assign(JSON.parse(JSON.stringify(DEFAULT_REMINDERS)), parsed);
+    } catch (e) {
+      return JSON.parse(JSON.stringify(DEFAULT_REMINDERS));
+    }
+  }
+
+  function saveReminderSettings(settings) {
+    try { localStorage.setItem(REMINDERS_KEY, JSON.stringify(settings)); } catch (e) { /* تجاهل */ }
+  }
+
+  function todayStr() {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
+
+  function nowHM() {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
+
+  // فحص كل التذكيرات المفعّلة، وإرسال إشعار لأي منها حان وقته اليوم ولم يُرسل بعد
+  function checkReminders() {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+    const settings = getReminderSettings();
+    const today = todayStr();
+    const hm = nowHM();
+    let changed = false;
+
+    if (settings.sabah.enabled && settings.sabah.lastSent !== today && hm >= settings.sabah.time) {
+      sendNotification('أذكار الصباح ☀️', 'حان وقت أذكار الصباح، اضغط لفتح المصحف الأشرف وقراءتها.');
+      settings.sabah.lastSent = today;
+      changed = true;
     }
 
-    btn.addEventListener('click', async () => {
-      if (!('Notification' in window)) {
-        return showToast('المتصفح لا يدعم الإشعارات');
-      }
+    if (settings.masaa.enabled && settings.masaa.lastSent !== today && hm >= settings.masaa.time) {
+      sendNotification('أذكار المساء 🌙', 'حان وقت أذكار المساء، اضغط لفتح المصحف الأشرف وقراءتها.');
+      settings.masaa.lastSent = today;
+      changed = true;
+    }
 
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        btn.textContent = 'الإشعارات مفعلة ✅';
-        btn.disabled = true;
-        showToast('تم تفعيل التنبيهات اليومية بنجاح 🔔');
-        sendNotification('المصحف الأشرف 📖', 'تقبل الله طاعتكم، وسنذكركم بأذكاركم وسورة الكهف يوم الجمعة.');
-      } else {
-        showToast('لم يتم إعطاء الإذن للإشعارات');
-      }
+    const isFriday = new Date().getDay() === 5; // الجمعة
+    if (settings.kahf.enabled && isFriday && settings.kahf.lastSent !== today && hm >= settings.kahf.time) {
+      sendNotification('سورة الكهف 📖', 'اليوم الجمعة، لا تنسَ قراءة سورة الكهف بارك الله فيك.');
+      settings.kahf.lastSent = today;
+      changed = true;
+    }
+
+    if (changed) saveReminderSettings(settings);
+  }
+
+  let reminderCheckTimer = null;
+  function startReminderScheduler() {
+    checkReminders();
+    if (reminderCheckTimer) clearInterval(reminderCheckTimer);
+    // فحص كل دقيقة أثناء بقاء التطبيق مفتوحًا (بالمقدمة أو الخلفية)
+    reminderCheckTimer = setInterval(checkReminders, 60 * 1000);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') checkReminders();
     });
   }
 
@@ -1004,12 +1273,77 @@
       navigator.serviceWorker.ready.then((reg) => {
         reg.showNotification(title, {
           body,
-          icon: 'icons/icon-192.png',
-          badge: 'icons/icon-192.png',
+          icon: 'icon-192.png',
+          badge: 'icon-192.png',
           dir: 'rtl'
         });
+      }).catch(() => {
+        try { new Notification(title, { body, icon: 'icon-192.png', dir: 'rtl' }); } catch (e) { /* تجاهل */ }
       });
     }
+  }
+
+  function syncReminderUI() {
+    const settings = getReminderSettings();
+    const permGranted = ('Notification' in window) && Notification.permission === 'granted';
+
+    [['sabah', '#toggle-sabah', '#time-sabah'], ['masaa', '#toggle-masaa', '#time-masaa'], ['kahf', '#toggle-kahf', '#time-kahf']]
+      .forEach(([key, toggleSel, timeSel]) => {
+        const toggle = $(toggleSel);
+        const timeInput = $(timeSel);
+        if (!toggle || !timeInput) return;
+
+        toggle.checked = !!settings[key].enabled;
+        timeInput.value = settings[key].time;
+        toggle.disabled = !permGranted;
+        timeInput.disabled = !permGranted || !settings[key].enabled;
+
+        toggle.onchange = () => {
+          const s = getReminderSettings();
+          s[key].enabled = toggle.checked;
+          saveReminderSettings(s);
+          timeInput.disabled = !toggle.checked;
+          checkReminders();
+          if (toggle.checked) showToast('تم تفعيل التذكير بنجاح 🔔');
+        };
+
+        timeInput.onchange = () => {
+          const s = getReminderSettings();
+          s[key].time = timeInput.value;
+          s[key].lastSent = ''; // إعادة التفعيل لهذا اليوم عند تغيير الوقت
+          saveReminderSettings(s);
+        };
+      });
+  }
+
+  function initNotifications() {
+    const btn = $('#btn-enable-notify');
+    if (!btn) return;
+
+    if ('Notification' in window && Notification.permission === 'granted') {
+      btn.textContent = 'مُفعَّلة ✅';
+      btn.disabled = true;
+    }
+
+    syncReminderUI();
+    startReminderScheduler();
+
+    btn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        return showToast('المتصفح لا يدعم الإشعارات');
+      }
+
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        btn.textContent = 'مُفعَّلة ✅';
+        btn.disabled = true;
+        showToast('تم تفعيل الإذن، يمكنك الآن ضبط مواعيد التذكيرات بالأسفل 🔔');
+        syncReminderUI();
+        checkReminders();
+      } else {
+        showToast('لم يتم إعطاء الإذن للإشعارات');
+      }
+    });
   }
 
   /* ---------------------------------------------------------------- */

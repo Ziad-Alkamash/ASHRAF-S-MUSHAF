@@ -118,6 +118,42 @@ const QuranAPI = (() => {
     return data.data.audio;
   }
 
+  // 6️⃣.٥ البحث داخل نص القرآن نفسه بكلمة معينة (وليس بأسماء السور فقط)
+  // يستخدم واجهة البحث في alquran.cloud، ويعيد كل الآيات المطابقة في كامل المصحف
+  async function searchQuran(keyword) {
+    const kw = String(keyword || '').trim();
+    if (!kw) return [];
+
+    const cacheKey = CACHE_PREFIX + 'search:' + kw;
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Date.now() - parsed.t < 24 * 3600 * 1000) return parsed.d;
+      }
+    } catch (e) { /* تجاهل أخطاء التخزين المحلي */ }
+
+    const url = `${BASE}/search/${encodeURIComponent(kw)}/all/quran-uthmani`;
+    const res = await fetch(url);
+
+    // الواجهة البرمجية ترجع 404 عند عدم وجود أي نتائج مطابقة، وهذا ليس خطأ اتصال
+    if (res.status === 404) return [];
+    if (!res.ok) throw new Error('تعذر الاتصال بالخادم: ' + res.status);
+
+    const data = await res.json();
+    const matches = (data.data && data.data.matches) || [];
+    const results = matches.map((m) => ({
+      surahNum: m.surah.number,
+      surahNameAr: m.surah.name,
+      ayahNum: m.numberInSurah,
+      text: m.text,
+      page: m.page
+    }));
+
+    try { localStorage.setItem(cacheKey, JSON.stringify({ t: Date.now(), d: results })); } catch (e) { /* عند امتلاء الذاكرة */ }
+    return results;
+  }
+
   // 6️⃣ معاني الكلمات (تحليل كلمة كلمة) عبر quran.com
   async function getWordMeanings(surah, ayah) {
     const url = `${QCOM}/verses/by_key/${surah}:${ayah}?language=ar&words=true&word_fields=text_uthmani,translation&word_translation_language=ar`;
@@ -137,6 +173,7 @@ const QuranAPI = (() => {
     getSurahStartPage, 
     getTafsir, 
     getAyahAudio, 
-    getWordMeanings 
+    getWordMeanings,
+    searchQuran
   };
 })();

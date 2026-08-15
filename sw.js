@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mushaf-ashraf-v1';
+const CACHE_NAME = 'mushaf-ashraf-v2';
 
 // الملفات اللي هيتم حفظها للعمل بدون إنترنت
 const ASSETS_TO_CACHE = [

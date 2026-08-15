@@ -223,15 +223,34 @@
   </div>
 </div>
 
-<!-- ===== فهرس السور ===== -->
+<!-- ===== فهرس السور + البحث في نص الآيات ===== -->
 <div id="index-overlay" class="overlay">
   <div class="overlay-sheet">
     <div class="overlay-head">
-      <h3>فهرس السور</h3>
+      <h3>الفهرس والبحث</h3>
       <button class="icon-btn" id="btn-close-index" aria-label="إغلاق الفهرس"><svg><use href="#icon-close"></use></svg></button>
     </div>
-    <input type="text" id="surah-search" class="text-input" placeholder="ابحث باسم السورة...">
-    <div id="surah-list" class="surah-list"></div>
+
+    <div class="index-tabs">
+      <button class="index-tab active" data-index-tab="surah">
+        <svg><use href="#icon-book"></use></svg> فهرس السور
+      </button>
+      <button class="index-tab" data-index-tab="ayah">
+        <svg><use href="#icon-search"></use></svg> بحث في الآيات
+      </button>
+    </div>
+
+    <div id="index-tab-surah" class="index-tab-panel active">
+      <input type="text" id="surah-search" class="text-input" placeholder="ابحث باسم السورة...">
+      <div id="surah-list" class="surah-list"></div>
+    </div>
+
+    <div id="index-tab-ayah" class="index-tab-panel">
+      <input type="text" id="ayah-search" class="text-input" placeholder="ابحث بكلمة من نص الآية، مثال: الرحمن">
+      <div id="ayah-search-results" class="ayah-search-results">
+        <p class="ayah-search-hint">اكتب كلمة من أي آية في القرآن الكريم للوصول إليها مباشرة، بحث شامل في كل صفحات المصحف.</p>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -277,37 +296,119 @@
 
 <!-- ===== الإعدادات ===== -->
 <div id="settings-overlay" class="overlay">
-  <div class="overlay-sheet">
+  <div class="overlay-sheet settings-sheet">
+    <div class="nav-sheet-handle" aria-hidden="true"></div>
     <div class="overlay-head">
       <h3>الإعدادات</h3>
       <button class="icon-btn" id="btn-close-settings" aria-label="إغلاق الإعدادات"><svg><use href="#icon-close"></use></svg></button>
     </div>
 
-    <div class="settings-row">
-      <span>🔔 الإشعارات اليومية</span>
-      <button id="btn-enable-notify" class="chip-btn">تفعيل الإشعارات</button>
-    </div>
+    <!-- التذكيرات والإشعارات المجدولة -->
+    <div class="settings-section">
+      <h4 class="settings-section-title">التذكيرات والإشعارات</h4>
+      <div class="settings-card">
 
-    <div class="settings-row">
-      <span>حجم الخط</span>
-      <div class="settings-control">
-        <button id="font-dec" class="chip-btn" aria-label="تصغير الخط">−</button>
-        <span id="font-size-label">A</span>
-        <button id="font-inc" class="chip-btn" aria-label="تكبير الخط">+</button>
+        <div class="settings-card-row">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">🔔</span>
+            <div class="settings-card-text">
+              <span class="settings-card-title">إذن الإشعارات</span>
+              <span class="settings-card-sub">لازم تُفعَّل أولاً حتى تعمل التذكيرات بالأسفل</span>
+            </div>
+          </div>
+          <button id="btn-enable-notify" class="chip-btn">تفعيل</button>
+        </div>
+
+        <div class="settings-card-row" data-reminder-row="sabah">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">☀️</span>
+            <div class="settings-card-text">
+              <span class="settings-card-title">تذكير أذكار الصباح</span>
+              <span class="settings-card-sub">تنبيه يومي في الوقت المحدد</span>
+            </div>
+          </div>
+          <div class="settings-control">
+            <input type="time" id="time-sabah" class="time-input" value="06:00">
+            <label class="switch">
+              <input type="checkbox" id="toggle-sabah">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card-row" data-reminder-row="masaa">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">🌙</span>
+            <div class="settings-card-text">
+              <span class="settings-card-title">تذكير أذكار المساء</span>
+              <span class="settings-card-sub">تنبيه يومي في الوقت المحدد</span>
+            </div>
+          </div>
+          <div class="settings-control">
+            <input type="time" id="time-masaa" class="time-input" value="18:00">
+            <label class="switch">
+              <input type="checkbox" id="toggle-masaa">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-card-row" data-reminder-row="kahf">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">📖</span>
+            <div class="settings-card-text">
+              <span class="settings-card-title">تذكير سورة الكهف</span>
+              <span class="settings-card-sub">كل يوم جمعة في الوقت المحدد</span>
+            </div>
+          </div>
+          <div class="settings-control">
+            <input type="time" id="time-kahf" class="time-input" value="08:00">
+            <label class="switch">
+              <input type="checkbox" id="toggle-kahf">
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+        </div>
+
+        <p class="settings-mini-note">تعمل هذه التذكيرات أثناء فتح التطبيق أو تشغيله في الخلفية على نفس الجهاز؛ إشعارات الدفع بعد إغلاق التطبيق تمامًا تحتاج خادمًا خارجيًا غير متوفر حاليًا في هذا الإصدار.</p>
       </div>
     </div>
 
-    <div class="settings-row">
-      <span>المظهر</span>
-      <div class="settings-control">
-        <button class="chip-btn theme-choice" data-theme="paper">ورقي</button>
-        <button class="chip-btn theme-choice" data-theme="night">ليلي</button>
-      </div>
-    </div>
+    <!-- القراءة والمظهر -->
+    <div class="settings-section">
+      <h4 class="settings-section-title">القراءة والمظهر</h4>
+      <div class="settings-card">
+        <div class="settings-card-row">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">🔠</span>
+            <div class="settings-card-text"><span class="settings-card-title">حجم الخط</span></div>
+          </div>
+          <div class="settings-control">
+            <button id="font-dec" class="chip-btn" aria-label="تصغير الخط">−</button>
+            <span id="font-size-label">A</span>
+            <button id="font-inc" class="chip-btn" aria-label="تكبير الخط">+</button>
+          </div>
+        </div>
 
-    <div class="settings-row">
-      <span>آخر قراءة</span>
-      <button id="btn-goto-lastread" class="chip-btn">الانتقال إليها</button>
+        <div class="settings-card-row">
+          <div class="settings-card-label">
+            <span class="settings-card-icon">🎨</span>
+            <div class="settings-card-text"><span class="settings-card-title">المظهر</span></div>
+          </div>
+          <div class="settings-control">
+            <button class="chip-btn theme-choice" data-theme="paper">ورقي</button>
+            <button class="chip-btn theme-choice" data-theme="night">ليلي</button>
+          </div>
+        </div>
+
+        <div class="settings-card-row">
+          <div class="settings-card-label">
+            <span class="settings-card-icon"><svg><use href="#icon-bookmark"></use></svg></span>
+            <div class="settings-card-text"><span class="settings-card-title">آخر قراءة</span></div>
+          </div>
+          <button id="btn-goto-lastread" class="chip-btn">الانتقال إليها</button>
+        </div>
+      </div>
     </div>
 
     <p class="settings-note">تعمل بيانات القرآن والتفسير ومعاني الكلمات عبر الإنترنت من مصادر إسلامية موثوقة، وتُحفظ نسخة مؤقتة منها للقراءة لاحقًا بلا اتصال.</p>
