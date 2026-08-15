@@ -366,11 +366,9 @@
           headerDiv.className = 'mushaf-surah-divider';
 
           const cName = cleanSurahName(a.surah.nameAr);
-          const rev = (a.surah.revelationType === 'Meccan' || a.surah.revelationType === 'مكية') ? 'مكية' : 'مدنية';
 
           headerDiv.innerHTML = `
             <span class="mushaf-surah-divider-name">سورة ${cName}</span>
-            <span class="mushaf-surah-divider-meta">${rev} · ${toArabicDigits(a.surah.numberOfAyahs)} آية</span>
           `;
           frag.appendChild(headerDiv);
         }

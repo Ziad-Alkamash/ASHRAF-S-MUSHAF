@@ -318,55 +318,23 @@ body.theme-night #header-context { color: var(--gold-soft); }
 #surah-header.hidden { display: none; }
 
 .surah-header-ornament {
-  position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 30px;
-  background:
-    var(--geo-pattern),
-    linear-gradient(180deg, var(--emerald-light), var(--emerald));
-  background-repeat: repeat, no-repeat;
-  border: 1.5px solid var(--gold);
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 3px rgba(234, 201, 108, 0.28), inset 0 0 0 4px var(--emerald), 0 4px 14px rgba(0,0,0,.18);
+  padding: 3px 22px;
+  background: transparent;
+  border: 1.5px solid var(--emerald);
+  border-radius: 2px;
 }
-/* غطاءان جانبيان بارزان بشكل بسيط، تحاكي أطراف بانر عنوان السورة في المصحف المطبوع */
-.surah-header-ornament::before,
-.surah-header-ornament::after {
-  content: '';
-  position: absolute;
-  top: -1.5px; bottom: -1.5px;
-  width: 14px;
-  background: linear-gradient(180deg, var(--gold-soft), var(--gold-deep));
-  border: 1.5px solid var(--gold);
-}
-.surah-header-ornament::before { right: -14px; border-radius: 0 4px 4px 0; }
-.surah-header-ornament::after { left: -14px; border-radius: 4px 0 0 4px; }
-
-.ornament-flourish {
-  width: 12px;
-  height: 12px;
-  opacity: .85;
-  position: relative;
-  flex-shrink: 0;
-}
-.ornament-flourish::before {
-  content: '❊';
-  color: var(--gold-soft);
-  font-size: 12px;
-  line-height: 1;
-}
+body.theme-night .surah-header-ornament { border-color: var(--emerald-light); }
 
 #surah-name-ar {
   font-family: var(--font-display);
-  color: var(--gold-soft);
-  font-size: 21px;
+  color: var(--emerald);
+  font-size: 19px;
   font-weight: bold;
-  text-shadow: 0 1px 2px rgba(0,0,0,.35);
 }
+body.theme-night #surah-name-ar { color: var(--gold-soft); }
 
 #surah-meta {
   font-family: var(--font-ui);
@@ -405,29 +373,22 @@ body.theme-night #header-context { color: var(--gold-soft); }
 /* -------- فاصل بداية سورة جديدة وسط الصفحة (عندما تبدأ سورة في منتصف الصفحة) -------- */
 .mushaf-surah-divider {
   text-align: center;
-  margin: 24px 0 6px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--gold);
-  border-bottom: 1px solid var(--gold);
-  background:
-    var(--geo-pattern),
-    linear-gradient(180deg, var(--emerald-light), var(--emerald));
-  background-repeat: repeat, no-repeat;
-  box-shadow: inset 0 0 0 2px rgba(234,201,108,.22);
+  margin: 22px 0 8px;
 }
 .mushaf-surah-divider-name {
-  display: block;
+  display: inline-block;
   font-family: var(--font-display);
-  font-size: 19px;
+  font-size: 17px;
   font-weight: bold;
-  color: var(--gold-soft);
-  text-shadow: 0 1px 2px rgba(0,0,0,.35);
+  color: var(--emerald);
+  padding: 3px 22px;
+  border: 1.5px solid var(--emerald);
+  border-radius: 2px;
+  background: transparent;
 }
-.mushaf-surah-divider-meta {
-  display: block;
-  font-size: 11px;
-  color: rgba(234, 201, 108, .8);
-  margin-top: 2px;
+body.theme-night .mushaf-surah-divider-name {
+  color: var(--gold-soft);
+  border-color: var(--emerald-light);
 }
 
 .mushaf-text {
